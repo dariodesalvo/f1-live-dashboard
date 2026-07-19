@@ -1,0 +1,9 @@
+{% if session %}
+<p>
+    <strong>{{ session.session_name }}</strong>
+    · {{ session.circuit_short_name }}, {{ session.country_name }}
+    {% if start_gmt3 %}— <small>📅 {{ start_gmt3 }} (GMT-3)</small>{% endif %}
+</p>
+{% else %}
+<p><small>Todavía no hay una carrera disponible.</small></p>
+{% endif %}

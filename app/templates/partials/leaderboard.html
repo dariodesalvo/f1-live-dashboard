@@ -1,0 +1,41 @@
+{% if not rows %}
+<p><small>Sin datos de posiciones para esta carrera.</small></p>
+{% else %}
+<div style="overflow-x: auto;">
+<table>
+    <thead>
+        <tr>
+            <th>Pos</th>
+            <th>Piloto</th>
+            <th>Gap</th>
+            <th>Interval</th>
+            <th>Goma</th>
+            <th>Pits</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for row in rows %}
+        <tr>
+            <td>{{ row.position or "—" }}</td>
+            <td>
+                <span class="team-swatch" style="background-color: #{{ row.team_colour }};" title="{{ row.team_name or '' }}"></span>
+                <strong title="{{ row.team_name or '' }}">{{ row.acronym }}</strong>
+                <br><small>{{ row.full_name }}</small>
+            </td>
+            <td>{{ row.gap_to_leader }}</td>
+            <td>{{ row.interval }}</td>
+            <td>
+                {% if row.compound %}
+                <span class="tyre tyre-{{ row.compound|lower }}">{{ row.compound }}</span>
+                {% if row.tyre_laps is not none %}<small>({{ row.tyre_laps }}v)</small>{% endif %}
+                {% else %}
+                —
+                {% endif %}
+            </td>
+            <td>{{ row.pit_count }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+{% endif %}

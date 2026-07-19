@@ -14,10 +14,12 @@ def test_healthz():
 
 
 def test_index_renderiza_dashboard():
+    """El shell es estático: no le pega a OpenF1, el contenido carga vía HTMX."""
     with TestClient(app) as client:
         r = client.get("/")
     assert r.status_code == 200
-    assert "F1 Live Dashboard" in r.text
+    assert "F1 Dashboard" in r.text
+    assert 'hx-get="/partials/dashboard"' in r.text
 
 
 @respx.mock

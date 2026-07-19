@@ -1,0 +1,17 @@
+.git
+.gitignore
+.venv
+__pycache__
+*.pyc
+*.pyo
+*.egg-info
+.pytest_cache
+.ruff_cache
+tests
+.env
+.env.local
+*.md
+.claude
+.github
+*.tmp
+.DS_Store

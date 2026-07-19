@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 
 import httpx
@@ -7,6 +8,10 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from app.config import settings
+from app.openf1 import OpenF1Client, OpenF1Error
+from app.race_state import RaceCatalog, RaceStateService, format_day_gmt3, format_gmt3
+
+RACE_SELECTOR_SIZE = 11  # la última carrera + las 10 anteriores
 
 
 @asynccontextmanager
@@ -21,22 +26,78 @@ async def lifespan(app: FastAPI):
     await app.state.http_client.aclose()
 
 
-app = FastAPI(title="F1 Live Dashboard", lifespan=lifespan)
+app = FastAPI(title="F1 Dashboard", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 templates = Jinja2Templates(directory="app/templates")
 
 
+def get_openf1_client(request: Request) -> OpenF1Client:
+    """Cliente OpenF1 por request, reusando el httpx.AsyncClient compartido."""
+    return OpenF1Client(request.app.state.http_client)
+
+
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request):
-    """Dashboard principal."""
-    return templates.TemplateResponse(
-        request,
-        "base.html",
+    """Shell estático del dashboard. El contenido se carga vía HTMX (un solo request)."""
+    return templates.TemplateResponse(request, "base.html", {})
+
+
+@app.get("/partials/dashboard", response_class=HTMLResponse)
+async def partial_dashboard(request: Request, session_key: int | None = None):
+    """
+    Dashboard completo de una carrera: selector + posiciones + dirección de
+    carrera + clima + team radio, en un solo request. Sin `session_key` (o con
+    uno que no esté en el selector) muestra la última carrera corrida.
+    """
+    client = get_openf1_client(request)
+
+    try:
+        races = await RaceCatalog(client).recent_races(limit=RACE_SELECTOR_SIZE)
+    except OpenF1Error as e:
+        return templates.TemplateResponse(
+            request, "partials/dashboard.html", {"races": [], "error": str(e)}
+        )
+
+    race_options = [
         {
-            "session_key": settings.session_key_param,
-            "dev_mode": settings.use_dev_session,
-        },
-    )
+            "session_key": race.session_key,
+            "label": f"{race.circuit_short_name}, {race.country_name}"
+            f" — {format_day_gmt3(race.date_start) or '¿?'}",
+        }
+        for race in races
+    ]
+    selected = next((r for r in races if r.session_key == session_key), None)
+    if selected is None:
+        selected = races[0] if races else None
+
+    context: dict = {
+        "races": race_options,
+        "selected_key": selected.session_key if selected else None,
+        "session": selected,
+        "start_gmt3": format_gmt3(selected.date_start) if selected else None,
+        "error": None,
+        "rows": [],
+        "messages": [],
+        "weather": None,
+        "radios": [],
+    }
+
+    if selected is not None:
+        service = RaceStateService(client, selected.session_key)
+        try:
+            rows, messages, weather, radios = await asyncio.gather(
+                service.get_leaderboard(),
+                service.get_race_control(limit=10),
+                service.get_weather(),
+                service.get_team_radio(limit=5),
+            )
+            context.update(
+                {"rows": rows, "messages": messages, "weather": weather, "radios": radios}
+            )
+        except OpenF1Error as e:
+            context["error"] = str(e)
+
+    return templates.TemplateResponse(request, "partials/dashboard.html", context)
 
 
 @app.get("/healthz")
@@ -47,10 +108,10 @@ async def healthz():
 
 @app.get("/api/ping-openf1")
 async def ping_openf1(request: Request):
-    """Smoke test: consulta OpenF1 con el session_key configurado y devuelve metadata."""
+    """Smoke test: consulta OpenF1 con session_key=latest y devuelve metadata."""
     client: httpx.AsyncClient = request.app.state.http_client
     try:
-        r = await client.get("/sessions", params={"session_key": settings.session_key_param})
+        r = await client.get("/sessions", params={"session_key": "latest"})
         r.raise_for_status()
     except httpx.HTTPError as e:
         raise HTTPException(status_code=502, detail=f"OpenF1 error: {e}") from e
@@ -58,7 +119,7 @@ async def ping_openf1(request: Request):
     data = r.json()
     return {
         "ok": True,
-        "session_key_used": settings.session_key_param,
+        "session_key_used": "latest",
         "results_count": len(data),
         "first_result": data[0] if data else None,
     }

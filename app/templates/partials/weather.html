@@ -1,0 +1,11 @@
+{% if not weather %}
+<p><small>Sin datos de clima para esta carrera.</small></p>
+{% else %}
+<div class="grid weather-grid">
+    <div>🌡️ Aire<br><strong>{{ weather.air_temperature }}°C</strong></div>
+    <div>🛣️ Pista<br><strong>{{ weather.track_temperature }}°C</strong></div>
+    <div>💧 Humedad<br><strong>{{ weather.humidity }}%</strong></div>
+    <div>🌧️ Lluvia<br><strong>{{ "Sí" if weather.rainfall else "No" }}</strong></div>
+    <div>💨 Viento<br><strong>{{ weather.wind_speed }} m/s</strong></div>
+</div>
+{% endif %}

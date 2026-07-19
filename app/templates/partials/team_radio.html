@@ -1,0 +1,16 @@
+{% if not radios %}
+<p><small>Sin audios de radio para esta carrera.</small></p>
+{% else %}
+<ul class="team-radio-list">
+    {% for radio in radios %}
+    <li>
+        <strong>{{ radio.acronym }}</strong> <small>{{ radio.full_name }}</small>
+        {% if radio.recording_url %}
+        <audio controls src="{{ radio.recording_url }}"></audio>
+        {% else %}
+        <br><small>Audio no disponible</small>
+        {% endif %}
+    </li>
+    {% endfor %}
+</ul>
+{% endif %}

@@ -1,0 +1,50 @@
+{% if races %}
+<section>
+    <label for="race-selector">Carrera</label>
+    <select
+        id="race-selector"
+        name="session_key"
+        hx-get="/partials/dashboard"
+        hx-target="#dashboard"
+        hx-swap="innerHTML"
+        hx-indicator="#dashboard-loading"
+    >
+        {% for race in races %}
+        <option value="{{ race.session_key }}" {% if race.session_key == selected_key %}selected{% endif %}>
+            {{ race.label }}
+        </option>
+        {% endfor %}
+    </select>
+    <p id="dashboard-loading" class="htmx-indicator" aria-busy="true">Cargando carrera…</p>
+</section>
+{% endif %}
+
+{% if error %}
+<p class="error">⚠️ No se pudo obtener los datos desde OpenF1: {{ error }}</p>
+{% else %}
+
+{% include "partials/session_info.html" %}
+
+<section>
+    <h2>Posiciones</h2>
+    {% include "partials/leaderboard.html" %}
+</section>
+
+<div class="grid">
+    <section>
+        <h2>Dirección de carrera</h2>
+        {% include "partials/race_control.html" %}
+    </section>
+
+    <section>
+        <h2>Clima</h2>
+        {% include "partials/weather.html" %}
+    </section>
+</div>
+
+<section>
+    <h2>Team radio</h2>
+    {% include "partials/team_radio.html" %}
+</section>
+
+{% endif %}

@@ -1,0 +1,13 @@
+{% if not messages %}
+<p><small>Sin mensajes de dirección de carrera para esta carrera.</small></p>
+{% else %}
+<ul>
+    {% for msg in messages %}
+    <li>
+        <small>{{ msg.date or "" }}</small>
+        {% if msg.flag %}<strong> [{{ msg.flag }}]</strong>{% endif %}
+        {{ msg.message or "" }}
+    </li>
+    {% endfor %}
+</ul>
+{% endif %}
