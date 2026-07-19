@@ -31,6 +31,21 @@ app.mount("/static", StaticFiles(directory="app/static"), name="static")
 templates = Jinja2Templates(directory="app/templates")
 
 
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    """
+    Headers de defensa en profundidad (OWASP A05). No reemplazan los que
+    debería agregar el proxy inverso en producción (HSTS real requiere TLS
+    terminado ahí), pero no está de más tenerlos también acá.
+    """
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains"
+    return response
+
+
 def get_openf1_client(request: Request) -> OpenF1Client:
     """Cliente OpenF1 por request, reusando el httpx.AsyncClient compartido."""
     return OpenF1Client(request.app.state.http_client)

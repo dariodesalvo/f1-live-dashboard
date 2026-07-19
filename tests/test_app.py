@@ -13,6 +13,15 @@ def test_healthz():
     assert r.json() == {"status": "ok"}
 
 
+def test_headers_de_seguridad_presentes():
+    with TestClient(app) as client:
+        r = client.get("/healthz")
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert r.headers["x-frame-options"] == "DENY"
+    assert r.headers["referrer-policy"] == "strict-origin-when-cross-origin"
+    assert "max-age" in r.headers["strict-transport-security"]
+
+
 def test_index_renderiza_dashboard():
     """El shell es estático: no le pega a OpenF1, el contenido carga vía HTMX."""
     with TestClient(app) as client:
